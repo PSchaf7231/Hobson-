@@ -4,13 +4,14 @@ const HOUR_MS = 60 * 60 * 1000;
 const STALE_HOURS = 20;
 
 function reasonClause(lead: Lead): string {
+  const place = lead.triggerPropertyLabel;
   switch (lead.triggeredBy) {
     case "repeat-viewing":
-      return `they looked at ${lead.intentTag.replace(/ - Buyer$/, "")} three times in the last 24 hours`;
+      return `they looked at ${place ?? "the same home"} three times in the last 24 hours`;
     case "shared":
-      return "they shared it with a friend";
-    case "late-night":
-      return "they were browsing it late last night";
+      return `they shared ${place ?? "a listing"} with someone`;
+    case "mortgage-prequal":
+      return `they tapped the mortgage pre-qualification button${place ? ` on ${place}` : ""}`;
     default:
       return "they've been active recently and worth a check-in";
   }
@@ -33,11 +34,11 @@ function hashString(s: string): number {
   return h;
 }
 
+// The brief line is the reason, always. A gentle nudge is added when a hot lead
+// has been waiting most of a day.
 export function briefLineFor(lead: Lead, now: number = Date.now()): string {
-  const staleMs = now - (lead.becameHotAt ?? lead.createdAt);
-  const isStale = !lead.lastContactedAt && staleMs > STALE_HOURS * HOUR_MS;
-  if (isStale) {
-    return LAZY_JOKES[hashString(lead.id) % LAZY_JOKES.length];
-  }
-  return buildBriefLine(lead);
+  const waited = now - (lead.becameHotAt ?? lead.createdAt);
+  const stale = !lead.lastContactedAt && waited > STALE_HOURS * HOUR_MS;
+  const line = buildBriefLine(lead);
+  return stale ? `${line} ${LAZY_JOKES[hashString(lead.id) % LAZY_JOKES.length]}` : line;
 }

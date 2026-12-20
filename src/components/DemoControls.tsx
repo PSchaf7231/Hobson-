@@ -30,12 +30,12 @@ export default function DemoControls({
       });
   }, []);
 
-  async function fire(type: "view" | "share", times = 1) {
+  async function fire(type: "view" | "share" | "mortgage-prequal", times = 1) {
     const property = properties.find((p) => p.propertyId === propertyId);
     if (!property || !leadId) return;
     setBusy(true);
     for (let i = 0; i < times; i++) {
-      await fetch("/api/events", {
+      await fetch("/api/demo/event", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -43,7 +43,6 @@ export default function DemoControls({
           type,
           propertyId: property.propertyId,
           propertyLabel: property.propertyLabel,
-          sharedWith: type === "share" ? "a friend" : undefined,
         }),
       });
     }
@@ -62,9 +61,8 @@ export default function DemoControls({
       {open && (
         <div className="px-4 pb-4 flex flex-col gap-2.5">
           <p className="text-[10.5px] text-slate-500 leading-relaxed">
-            In production these events come from your listing site / IDX widget hitting{" "}
-            <code className="text-slate-400">POST /api/events</code>. Use these to see a lead flip
-            to Hot in real time, with a spoken alert.
+            Demo mode only. With a real database connected these controls disappear, and real events arrive at{" "}
+            <code className="text-slate-400">POST /api/events</code>.
           </p>
           <div className="flex gap-2">
             <select
@@ -104,6 +102,13 @@ export default function DemoControls({
               className="flex-1 rounded-md bg-gold/15 border border-gold/30 text-gold-light text-[10.5px] font-semibold py-2 disabled:opacity-50"
             >
               Share with someone
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => fire("mortgage-prequal", 1)}
+              className="flex-1 rounded-md bg-gold/15 border border-gold/30 text-gold-light text-[10.5px] font-semibold py-2 disabled:opacity-50"
+            >
+              Click mortgage pre-qual
             </button>
           </div>
         </div>

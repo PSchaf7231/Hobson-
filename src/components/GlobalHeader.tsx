@@ -1,6 +1,7 @@
 "use client";
 
 import { BellIcon, FilterIcon, PlusIcon, SearchIcon } from "./Icons";
+import Nameplate from "./Nameplate";
 
 export type FilterKey = "all" | "new" | "active" | "followup";
 
@@ -32,13 +33,8 @@ export default function GlobalHeader({
     <div className="sticky top-0 z-40 bg-navy/95 backdrop-blur-md border-b border-white/5 shrink-0">
       {/* brand row */}
       <div className="flex items-center justify-between px-5 pt-[calc(env(safe-area-inset-top)+10px)] pb-3">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-[9px] bg-gradient-to-b from-[#f0da8a] to-gold flex items-center justify-center font-display font-bold text-navy text-base shadow-[0_3px_8px_rgba(212,175,55,.4),inset_0_1px_0_rgba(255,255,255,.5)]">
-            H
-          </div>
-          <div className="font-display font-bold text-white text-[17px]">
-            Hobson <span className="text-gold">Concierge</span>
-          </div>
+        <div className="flex-1 min-w-0 pr-3 max-w-[260px]">
+          <Nameplate compact />
         </div>
 
         <div className="flex items-center gap-3">

@@ -10,6 +10,7 @@ import DemoControls from "./DemoControls";
 import GlobalHeader, { type FilterKey } from "./GlobalHeader";
 import AddLeadModal from "./AddLeadModal";
 import Link from "next/link";
+import { setPending } from "@/lib/pending";
 
 interface Stats {
   hotToday: number;
@@ -17,7 +18,7 @@ interface Stats {
   newThisWeek: number;
 }
 
-const POLL_MS = 4000;
+const POLL_MS = 6000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const FOLLOW_UP_STAGES: LeadStage[] = ["Inquired on", "Interested in", "Shown"];
 
@@ -28,13 +29,16 @@ export default function LeadsHome() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [addLeadOpen, setAddLeadOpen] = useState(false);
+  const [demo, setDemo] = useState(false);
   const lastAlertCheck = useRef<number>(Date.now());
 
   const refresh = useCallback(async () => {
     const res = await fetch("/api/leads");
     const data = await res.json();
+    if (!res.ok) return;
     setLeads(data.leads);
     setStats(data.stats);
+    setDemo(Boolean(data.demo));
   }, []);
 
   const checkAlerts = useCallback(async () => {
@@ -53,7 +57,11 @@ export default function LeadsHome() {
       refresh();
       checkAlerts();
     }, POLL_MS);
-    return () => clearInterval(interval);
+    window.addEventListener("hobson:refresh", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("hobson:refresh", refresh);
+    };
   }, [refresh, checkAlerts]);
 
   async function handleStageChange(id: string, stage: LeadStage) {
@@ -65,14 +73,9 @@ export default function LeadsHome() {
     });
   }
 
-  async function markContacted(id: string, type: "call" | "text") {
-    const at = Date.now();
-    setLeads((cur) => cur.map((l) => (l.id === id ? { ...l, lastContactType: type, lastContactedAt: at } : l)));
-    await fetch(`/api/leads/${id}/contact`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type }),
-    });
+  // Tapping Call/Text parks the action; PendingActionPrompt asks "did you?" when the agent is back.
+  function startAction(lead: Lead, type: "call" | "text", detail?: string) {
+    setPending({ leadId: lead.id, leadName: lead.name, type, detail });
   }
 
   function hearBrief() {
@@ -190,11 +193,11 @@ export default function LeadsHome() {
             lead={lead}
             onStageChange={(stage) => handleStageChange(lead.id, stage)}
             onCall={() => setCallTarget(lead)}
-            onTextSent={() => markContacted(lead.id, "text")}
+            onTextSent={(message) => startAction(lead, "text", `Text: "${message.slice(0, 300)}"`)}
           />
         ))}
 
-        <DemoControls leads={leads} onEvent={refresh} />
+        {demo && <DemoControls leads={leads} onEvent={refresh} />}
       </div>
 
       <BottomNav active="Leads" />
@@ -204,7 +207,7 @@ export default function LeadsHome() {
           name={callTarget.name}
           phone={callTarget.phone}
           onClose={() => setCallTarget(null)}
-          onDialed={() => markContacted(callTarget.id, "call")}
+          onDialed={() => startAction(callTarget, "call")}
         />
       )}
 

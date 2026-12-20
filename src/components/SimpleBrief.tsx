@@ -1,45 +1,54 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import type { Lead } from "@/lib/types";
 import { briefLineFor } from "@/lib/brief";
+import { setPending } from "@/lib/pending";
 import { speak, stopSpeaking } from "@/lib/voice";
-import { MenuIcon, MessageIcon, ProfileIcon } from "./Icons";
+import { MessageIcon } from "./Icons";
 import PhoneIcon from "./PhoneIcon";
 import ActionSheet from "./ActionSheet";
-import HobsonPill from "./HobsonPill";
+import Nameplate from "./Nameplate";
 
-const POLL_MS = 5000;
-const AGENT_DISPLAY_NAME = "Paul Schafranick";
+const POLL_MS = 8000;
 
+// The home screen: one hot lead, why they're hot, a big Call button, a Text button
+// with three ready-to-send messages, and "More info" for the full list.
 export default function SimpleBrief() {
-  const [lead, setLead] = useState<Lead | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [demo, setDemo] = useState(false);
+  const [index, setIndex] = useState(0);
   const [chooserOpen, setChooserOpen] = useState(false);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [speaking, setSpeaking] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function refresh() {
-      const res = await fetch("/api/leads");
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/brief", { cache: "no-store" });
+      if (!res.ok) return;
       const data = await res.json();
-      if (!cancelled) {
-        const top = (data.leads as Lead[])[0] ?? null;
-        setLead(top);
-      }
-    }
-    refresh();
-    const interval = setInterval(refresh, POLL_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(interval);
-    };
+      setLeads(data.leads as Lead[]);
+      setDemo(Boolean(data.demo));
+      setLoaded(true);
+    } catch {}
   }, []);
 
-  const briefLine = lead ? briefLineFor(lead) : "Good morning. Nothing urgent yet — I'll let you know the moment something changes.";
-  const allCaughtUp = lead ? Boolean(lead.lastContactedAt) : true;
+  useEffect(() => {
+    refresh();
+    const interval = setInterval(refresh, POLL_MS);
+    window.addEventListener("hobson:refresh", refresh);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("hobson:refresh", refresh);
+    };
+  }, [refresh]);
+
+  const lead = leads[Math.min(index, Math.max(leads.length - 1, 0))] ?? null;
+  const briefLine = lead
+    ? briefLineFor(lead)
+    : "All caught up — nothing urgent right now. I'll let you know the moment something changes.";
 
   function hear() {
     speak(briefLine, () => setSpeaking(false));
@@ -58,129 +67,88 @@ export default function SimpleBrief() {
 
   function dial() {
     if (!lead) return;
+    setPending({ leadId: lead.id, leadName: lead.name, type: "call" });
     window.location.href = `tel:${lead.phone.replace(/[^0-9+]/g, "")}`;
-    fetch(`/api/leads/${lead.id}/contact`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "call" }),
-    });
   }
 
-  function openChooser() {
-    setChooserOpen(true);
-  }
-
-  function chooseOption(i: number) {
-    setSelectedOption(i);
-  }
-
-  function sendMessage(message: string) {
+  function sendMessage(message: string, label: string) {
     if (!lead) return;
-    const digits = lead.phone.replace(/[^0-9+]/g, "");
-    window.location.href = `sms:${digits}?&body=${encodeURIComponent(message)}`;
-    fetch(`/api/leads/${lead.id}/contact`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ type: "text" }),
-    });
+    setPending({ leadId: lead.id, leadName: lead.name, type: "text", detail: `Text (${label}): "${message.slice(0, 300)}"` });
+    window.location.href = `sms:${lead.phone.replace(/[^0-9+]/g, "")}?&body=${encodeURIComponent(message)}`;
     setSelectedOption(null);
     setChooserOpen(false);
   }
 
   return (
     <div
-      className="min-h-dvh w-full flex flex-col items-center justify-center relative px-6"
+      className="min-h-dvh w-full flex flex-col items-center relative px-6 pt-[calc(env(safe-area-inset-top)+28px)] pb-10"
       style={{ background: "radial-gradient(120% 90% at 50% 0%, #1a3050 0%, #0B1D33 55%)" }}
     >
-      {!expanded ? (
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={() => setExpanded(true)}
-          onKeyDown={(e) => e.key === "Enter" && setExpanded(true)}
-          style={{ width: "min(94%, 400px)" }}
-          className="active:scale-[0.97] transition cursor-pointer"
-        >
-          <HobsonPill name={AGENT_DISPLAY_NAME} onToggleVoice={toggleVoice} />
-        </div>
-      ) : (
-        <div style={{ width: "min(94%, 460px)" }} className="flex flex-col items-center animate-fadeIn">
-          <div className="w-full flex items-center justify-between mb-10">
-            <Link href="/dashboard" aria-label="More info" className="text-gold-light">
-              <MenuIcon className="w-7 h-7" />
-            </Link>
-            <ProfileIcon className="w-7 h-7 text-gold-light" />
-          </div>
+      <div style={{ width: "min(94%, 400px)" }}>
+        <Nameplate onToggleVoice={toggleVoice} />
+      </div>
 
-          <div className="font-display font-bold text-gold text-8xl mb-4">H</div>
-          <div className="text-gold text-base font-bold tracking-[3px] uppercase mb-2">Hobson&apos;s Morning Brief</div>
-          <div className="text-gold/50 text-sm mb-10">✦</div>
+      <div style={{ width: "min(94%, 460px)" }} className="flex flex-col items-center flex-1 justify-center animate-fadeIn">
+        <div className="text-gold text-sm font-bold tracking-[3px] uppercase mt-8 mb-5">Hobson&apos;s Morning Brief</div>
 
-          <div className="w-full border border-gold/50 rounded-2xl px-7 py-10 mb-12 text-center">
-            <div className="text-gold/60 text-lg mb-5">✦</div>
-            <p className="text-white/90 text-xl leading-relaxed">
-              {allCaughtUp ? "All caught up — nothing urgent right now. I'll let you know the moment something changes." : briefLine}
-            </p>
-          </div>
-
-          {!allCaughtUp && lead && (
-            <div className="flex items-center gap-20">
-              <div className="flex flex-col items-center gap-3">
-                <button
-                  onClick={dial}
-                  aria-label={`Call ${lead.name}`}
-                  className="w-[104px] h-[104px] rounded-full border-2 border-gold flex items-center justify-center active:scale-95 transition"
-                >
-                  <PhoneIcon className="w-10 h-10 text-gold" />
-                </button>
-                <span className="text-gold text-sm font-bold tracking-widest uppercase">Call</span>
-              </div>
-              <div className="flex flex-col items-center gap-3">
-                <button
-                  onClick={openChooser}
-                  aria-label={`Text ${lead.name}`}
-                  className="w-[104px] h-[104px] rounded-full border-2 border-gold flex items-center justify-center active:scale-95 transition"
-                >
-                  <MessageIcon className="w-10 h-10 text-gold" />
-                </button>
-                <span className="text-gold text-sm font-bold tracking-widest uppercase">Text</span>
-              </div>
-            </div>
+        <div className="w-full border border-gold/50 rounded-2xl px-7 py-9 mb-10 text-center">
+          <div className="text-gold/60 text-lg mb-4">✦</div>
+          <p className="text-white/90 text-xl leading-relaxed">{loaded ? briefLine : "Checking your leads…"}</p>
+          {lead && leads.length > 1 && (
+            <button onClick={() => setIndex((i) => (i + 1) % leads.length)} className="mt-5 text-gold-light/80 text-xs uppercase tracking-wider">
+              Lead {Math.min(index, leads.length - 1) + 1} of {leads.length} · Next →
+            </button>
           )}
-
-          <button onClick={hear} className="mt-12 text-gold-light/70 text-sm uppercase tracking-wide">
-            🔊 Hear this brief aloud
-          </button>
-
-          <Link href="/dashboard" className="mt-4 text-slate-500 text-sm uppercase tracking-wide">
-            More info →
-          </Link>
         </div>
-      )}
+
+        {lead && (
+          <div className="flex items-center gap-20">
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={dial}
+                aria-label={`Call ${lead.name}`}
+                className="w-[112px] h-[112px] rounded-full bg-gradient-to-b from-[#f0da8a] to-gold flex items-center justify-center active:scale-95 transition shadow-glow"
+              >
+                <PhoneIcon className="w-11 h-11 text-navy" />
+              </button>
+              <span className="text-gold text-sm font-bold tracking-widest uppercase">Call</span>
+            </div>
+            <div className="flex flex-col items-center gap-3">
+              <button
+                onClick={() => setChooserOpen(true)}
+                aria-label={`Text ${lead.name}`}
+                className="w-[112px] h-[112px] rounded-full border-2 border-gold flex items-center justify-center active:scale-95 transition"
+              >
+                <MessageIcon className="w-11 h-11 text-gold" />
+              </button>
+              <span className="text-gold text-sm font-bold tracking-widest uppercase">Text</span>
+            </div>
+          </div>
+        )}
+
+        <button onClick={hear} className="mt-10 text-gold-light/70 text-sm uppercase tracking-wide">
+          🔊 Hear this brief aloud
+        </button>
+        <Link href="/dashboard" className="mt-4 text-slate-400 text-sm uppercase tracking-wide">
+          More info →
+        </Link>
+        {demo && <div className="mt-6 text-[10px] text-slate-500 uppercase tracking-wider">Demo mode · sample leads · no database connected</div>}
+      </div>
 
       {chooserOpen && selectedOption === null && lead && (
         <div className="fixed inset-0 z-[105] flex items-end justify-center">
           <div className="absolute inset-0 bg-black/70" onClick={() => setChooserOpen(false)} />
           <div className="relative w-full sm:max-w-sm bg-navy-mid border-t sm:border border-gold/30 rounded-t-2xl sm:rounded-2xl sm:mb-6 p-4">
-            <div className="text-gold text-[9.5px] font-bold uppercase tracking-wider mb-3">
-              Choose a message for {lead.name.split(" ")[0]}
-            </div>
+            <div className="text-gold text-[9.5px] font-bold uppercase tracking-wider mb-3">Choose a message for {lead.name.split(" ")[0]}</div>
             <div className="flex flex-col gap-2">
               {lead.textOptions.map((opt, i) => (
-                <button
-                  key={opt.label}
-                  onClick={() => chooseOption(i)}
-                  className="text-left rounded-lg border border-gold/25 bg-gold/5 px-3 py-2.5"
-                >
-                  <div className="text-gold-light text-[11.5px] font-semibold">{opt.label}</div>
-                  <div className="text-slate-400 text-[10.5px] mt-0.5 truncate">{opt.message}</div>
+                <button key={opt.label} onClick={() => setSelectedOption(i)} className="text-left rounded-lg border border-gold/25 bg-gold/5 px-3 py-2.5">
+                  <div className="text-gold-light text-[12.5px] font-semibold">{opt.label}</div>
+                  <div className="text-slate-400 text-[11px] mt-0.5 truncate">{opt.message}</div>
                 </button>
               ))}
             </div>
-            <button
-              onClick={() => setChooserOpen(false)}
-              className="w-full mt-3 rounded-lg border border-white/10 text-slate-300 text-sm font-semibold py-2.5"
-            >
+            <button onClick={() => setChooserOpen(false)} className="w-full mt-3 rounded-lg border border-white/10 text-slate-300 text-sm font-semibold py-2.5">
               Cancel
             </button>
           </div>
@@ -192,7 +160,7 @@ export default function SimpleBrief() {
           label={lead.textOptions[selectedOption].label}
           initialMessage={lead.textOptions[selectedOption].message}
           onClose={() => setSelectedOption(null)}
-          onSend={sendMessage}
+          onSend={(m) => sendMessage(m, lead.textOptions[selectedOption].label)}
         />
       )}
     </div>
