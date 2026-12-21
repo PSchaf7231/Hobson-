@@ -9,7 +9,8 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 6;
 
 export async function POST(request: Request) {
-  if (!passcodeConfigured()) return NextResponse.json({ error: "APP_PASSCODE is not set" }, { status: 503 });
+  // Open mode: nothing to unlock. Callers can proceed without a session cookie.
+  if (!passcodeConfigured()) return NextResponse.json({ ok: true });
 
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
   const now = Date.now();

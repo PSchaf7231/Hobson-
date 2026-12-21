@@ -17,7 +17,7 @@ Add these for **Preview** and **Production**, then redeploy:
 
 | Name | What it is |
 |---|---|
-| `APP_PASSCODE` | Passcode to open the app. **Without it the app stays locked.** |
+| `APP_PASSCODE` | Optional passcode to open the app. **Leave unset or empty to run open** (no PIN screen). Set a value to require the unlock screen. |
 | `DATABASE_URL` | Postgres connection string (Supabase "Connection pooling" URI, or a Neon/Vercel Postgres one). Tables are created automatically. Leave unset for DEMO mode (sample data, nothing saved). |
 | `EVENTS_SECRET` | Long random secret the websites/GoHighLevel send with events. |
 | `GHL_API_TOKEN` | GoHighLevel Private Integration token (needs contacts/notes write access). |
@@ -56,4 +56,4 @@ curl -X POST https://YOUR-APP.vercel.app/api/events \
 ```
 
 ## Install on the phone
-Open the preview/production URL in Chrome, unlock, then menu > **Add to Home screen**. The icon is the gold nameplate.
+Open the preview/production URL in Chrome (unlock first if `APP_PASSCODE` is set), then menu > **Add to Home screen**. The icon is the gold nameplate.
