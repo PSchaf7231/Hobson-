@@ -37,9 +37,8 @@ export default function Nameplate({ compact = false, onToggleVoice }: NameplateP
           color: "#0a1631",
         }}
       >
-        <span style={{ position: "relative", fontFamily: "'Playfair Display', Georgia, serif", fontWeight: 700, fontSize: compact ? 22 : 44, lineHeight: 1 }}>
+        <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontWeight: 700, fontSize: compact ? 22 : 44, lineHeight: 1 }}>
           H
-          <span style={{ position: "absolute", left: "50%", top: "58%", transform: "translate(-50%,-50%)", fontSize: compact ? 7 : 13, color: "#f3e3a6", textShadow: "0 0 2px #0a1631" }}>✦</span>
         </span>
         <span
           style={{

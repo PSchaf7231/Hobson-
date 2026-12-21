@@ -28,7 +28,9 @@ export async function expectedSessionToken() {
 }
 
 export async function isValidSession(cookieValue: string | undefined) {
-  if (!cookieValue || !passcodeConfigured()) return false;
+  // Open mode: no passcode means every request is treated as unlocked.
+  if (!passcodeConfigured()) return true;
+  if (!cookieValue) return false;
   return timingSafeEqual(cookieValue, await expectedSessionToken());
 }
 
