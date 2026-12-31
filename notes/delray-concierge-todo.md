@@ -17,3 +17,10 @@
 - Full-screen "their own app" version: no real estate header/menu, Madison's face as app icon,
   greets by name ("Maria's Delray Concierge"), small "a gift from Paul Schafranick" credit only.
 - Test with the real AI before any hotel guest sees it. PR: PSchaf7231/PaulsAIsite#21.
+
+## Other idea to discuss tomorrow (Set & Forget Media)
+- **Empire Steak House, Atlantic Ave, Delray Beach** (opened a few months ago).
+  Menu: https://www.empiresteakhousenyc.com/locations/delray-beach-fl/menu
+  Paul's take: their site uses a generic restaurant-company template and the steak photos look
+  well done. Idea: pitch them a site like Trattoria Lume with their info and steak photos that look
+  great. Keep any demo private/unindexed and clearly a mockup until they agree.
